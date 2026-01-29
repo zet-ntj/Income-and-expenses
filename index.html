@@ -1,0 +1,1393 @@
+<!doctype html>
+<html lang="th" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>จัดการรายรับ-รายจ่าย</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script src="/_sdk/element_sdk.js"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+      font-family: 'Prompt', sans-serif;
+    }
+    * {
+      font-family: 'Prompt', sans-serif;
+    }
+    .sidebar-link {
+      transition: all 0.3s ease;
+    }
+    .sidebar-link:hover {
+      transform: translateX(5px);
+    }
+    .card-hover {
+      transition: all 0.3s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+    }
+    .fade-in {
+      animation: fadeIn 0.5s ease-in-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .income-gradient {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    }
+    .expense-gradient {
+      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+    }
+    .balance-gradient {
+      background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    }
+    .modal-backdrop {
+      background: rgba(0,0,0,0.5);
+      backdrop-filter: blur(5px);
+    }
+    .toast {
+      animation: slideIn 0.3s ease-out;
+    }
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 6px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full bg-gray-50">
+  <div id="app" class="h-full w-full"><!-- Toast Container -->
+   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2"></div><!-- Login Page -->
+   <div id="login-page" class="h-full w-full flex items-center justify-center bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 p-4">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-8 fade-in">
+     <div class="text-center mb-8">
+      <div class="w-20 h-20 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl mx-auto flex items-center justify-center mb-4 shadow-lg">
+       <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+       </svg>
+      </div>
+      <h1 id="app-title" class="text-2xl font-bold text-gray-800">จัดการรายรับ-รายจ่าย</h1>
+      <p class="text-gray-500 mt-2">เข้าสู่ระบบเพื่อจัดการการเงินของคุณ</p>
+     </div>
+     <div id="auth-tabs" class="flex bg-gray-100 rounded-xl p-1 mb-6"><button id="login-tab" class="flex-1 py-2 rounded-lg font-medium transition-all bg-white shadow text-indigo-600">เข้าสู่ระบบ</button> <button id="register-tab" class="flex-1 py-2 rounded-lg font-medium transition-all text-gray-500 hover:text-gray-700">สมัครสมาชิก</button>
+     </div>
+     <form id="auth-form" class="space-y-4">
+      <div><label class="block text-sm font-medium text-gray-700 mb-1">อีเมล</label> <input type="email" id="auth-email" required class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all" placeholder="your@email.com">
+      </div>
+      <div><label class="block text-sm font-medium text-gray-700 mb-1">รหัสผ่าน</label> <input type="password" id="auth-password" required minlength="6" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all" placeholder="••••••••">
+      </div>
+      <div id="confirm-password-field" class="hidden"><label class="block text-sm font-medium text-gray-700 mb-1">ยืนยันรหัสผ่าน</label> <input type="password" id="auth-confirm-password" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all" placeholder="••••••••">
+      </div><button type="submit" id="auth-submit" class="w-full py-3 bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-semibold rounded-xl hover:opacity-90 transition-all shadow-lg hover:shadow-xl"> เข้าสู่ระบบ </button>
+     </form>
+     <div id="auth-error" class="hidden mt-4 p-3 bg-red-50 border border-red-200 text-red-600 rounded-xl text-sm"></div>
+    </div>
+   </div><!-- Main Dashboard -->
+   <div id="dashboard-page" class="hidden h-full w-full flex"><!-- Sidebar -->
+    <aside id="sidebar" class="fixed lg:relative z-40 h-full w-64 bg-white shadow-xl transform -translate-x-full lg:translate-x-0 transition-transform duration-300 flex flex-col">
+     <div class="p-6 border-b border-gray-100">
+      <div class="flex items-center gap-3">
+       <div class="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center">
+        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+       </div><span class="font-bold text-gray-800">Finance Manager</span>
+      </div>
+     </div>
+     <nav class="flex-1 p-4 space-y-2 overflow-y-auto scrollbar-thin"><button onclick="showPage('dashboard')" class="sidebar-link w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-600 hover:bg-indigo-50 hover:text-indigo-600 transition-all" data-page="dashboard">
+       <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+       </svg><span>แดชบอร์ด</span> </button> <button onclick="showPage('income')" class="sidebar-link w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-600 hover:bg-green-50 hover:text-green-600 transition-all" data-page="income">
+       <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+       </svg><span>รายรับ</span> </button> <button onclick="showPage('expense')" class="sidebar-link w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-600 hover:bg-red-50 hover:text-red-600 transition-all" data-page="expense">
+       <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" />
+       </svg><span>รายจ่าย</span> </button> <button onclick="showPage('auto-deduct')" class="sidebar-link w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-600 hover:bg-purple-50 hover:text-purple-600 transition-all" data-page="auto-deduct">
+       <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+       </svg><span>หักอัตโนมัติ</span> </button> <button onclick="exportToExcel()" class="sidebar-link w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-600 hover:bg-blue-50 hover:text-blue-600 transition-all">
+       <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+       </svg><span>Export Excel</span> </button>
+     </nav>
+     <div class="p-4 border-t border-gray-100"><button onclick="logout()" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-red-500 hover:bg-red-50 transition-all">
+       <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+       </svg><span>ออกจากระบบ</span> </button>
+     </div>
+    </aside><!-- Mobile Overlay -->
+    <div id="sidebar-overlay" class="hidden fixed inset-0 bg-black/50 z-30 lg:hidden" onclick="toggleSidebar()"></div><!-- Main Content -->
+    <main class="flex-1 h-full overflow-y-auto scrollbar-thin"><!-- Header -->
+     <header class="sticky top-0 z-20 bg-white/80 backdrop-blur-lg border-b border-gray-100 px-4 lg:px-8 py-4">
+      <div class="flex items-center justify-between">
+       <div class="flex items-center gap-4"><button onclick="toggleSidebar()" class="lg:hidden p-2 hover:bg-gray-100 rounded-xl transition-all">
+         <svg class="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+         </svg></button>
+        <h1 id="page-title" class="text-xl lg:text-2xl font-bold text-gray-800">แดชบอร์ด</h1>
+       </div>
+       <div class="flex items-center gap-4">
+        <div class="hidden sm:flex items-center gap-2 px-4 py-2 bg-gray-100 rounded-xl">
+         <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+         </svg><span id="user-email" class="text-sm text-gray-600 truncate max-w-32"></span>
+        </div>
+       </div>
+      </div>
+     </header><!-- Dashboard Content -->
+     <div id="content-dashboard" class="p-4 lg:p-8 space-y-6 fade-in"><!-- Month Selector -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+       <div class="flex items-center gap-2"><button onclick="changeMonth(-1)" class="p-2 hover:bg-gray-100 rounded-xl transition-all">
+         <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+         </svg></button> <span id="current-month" class="text-lg font-semibold text-gray-800 min-w-40 text-center"></span> <button onclick="changeMonth(1)" class="p-2 hover:bg-gray-100 rounded-xl transition-all">
+         <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+         </svg></button>
+       </div>
+      </div><!-- Summary Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6">
+       <div class="card-hover income-gradient rounded-2xl p-6 text-white shadow-lg">
+        <div class="flex items-center justify-between mb-4"><span class="text-white/80">รายรับรวม</span>
+         <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 11l5-5m0 0l5 5m-5-5v12" />
+          </svg>
+         </div>
+        </div>
+        <p id="total-income" class="text-3xl font-bold">฿0</p>
+       </div>
+       <div class="card-hover expense-gradient rounded-2xl p-6 text-white shadow-lg">
+        <div class="flex items-center justify-between mb-4"><span class="text-white/80">รายจ่ายรวม</span>
+         <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 13l-5 5m0 0l-5-5m5 5V6" />
+          </svg>
+         </div>
+        </div>
+        <p id="total-expense" class="text-3xl font-bold">฿0</p>
+       </div>
+       <div class="card-hover balance-gradient rounded-2xl p-6 text-white shadow-lg">
+        <div class="flex items-center justify-between mb-4"><span class="text-white/80">ยอดคงเหลือ</span>
+         <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+         </div>
+        </div>
+        <p id="total-balance" class="text-3xl font-bold">฿0</p>
+       </div>
+      </div><!-- Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+       <div class="bg-white rounded-2xl p-6 shadow-lg">
+        <h3 class="text-lg font-semibold text-gray-800 mb-4">สัดส่วนรายรับ-รายจ่าย</h3>
+        <div class="aspect-square max-w-xs mx-auto">
+         <canvas id="ratio-chart"></canvas>
+        </div>
+       </div>
+       <div class="bg-white rounded-2xl p-6 shadow-lg">
+        <h3 class="text-lg font-semibold text-gray-800 mb-4">แนวโน้ม 6 เดือนล่าสุด</h3>
+        <div class="h-64">
+         <canvas id="trend-chart"></canvas>
+        </div>
+       </div>
+      </div><!-- Recent Transactions -->
+      <div class="bg-white rounded-2xl p-6 shadow-lg">
+       <h3 class="text-lg font-semibold text-gray-800 mb-4">รายการล่าสุด</h3>
+       <div id="recent-transactions" class="space-y-3"></div>
+      </div>
+     </div><!-- Income Page -->
+     <div id="content-income" class="hidden p-4 lg:p-8 space-y-6 fade-in">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+       <div class="flex items-center gap-2"><button onclick="changeMonth(-1)" class="p-2 hover:bg-gray-100 rounded-xl transition-all">
+         <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+         </svg></button> <span id="income-month" class="text-lg font-semibold text-gray-800 min-w-40 text-center"></span> <button onclick="changeMonth(1)" class="p-2 hover:bg-gray-100 rounded-xl transition-all">
+         <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+         </svg></button>
+       </div><button onclick="openIncomeModal()" class="flex items-center gap-2 px-4 py-2 bg-green-500 text-white rounded-xl hover:bg-green-600 transition-all shadow-lg">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+        </svg><span>เพิ่มรายรับ</span> </button>
+      </div><!-- Filter -->
+      <div class="bg-white rounded-2xl p-4 shadow-lg">
+       <div class="flex flex-col sm:flex-row gap-4">
+        <div class="flex-1"><input type="text" id="income-search" placeholder="ค้นหา..." class="w-full px-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent" oninput="filterIncome()">
+        </div><select id="income-category-filter" class="px-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent" onchange="filterIncome()"> <option value="">ทุกหมวดหมู่</option> <option value="เงินเดือน">เงินเดือน</option> <option value="โบนัส">โบนัส</option> <option value="ค่าคอมมิชชั่น">ค่าคอมมิชชั่น</option> <option value="รายได้เสริม">รายได้เสริม</option> <option value="อื่นๆ">อื่นๆ</option> </select>
+       </div>
+      </div><!-- Income Summary -->
+      <div class="income-gradient rounded-2xl p-6 text-white shadow-lg">
+       <div class="flex items-center justify-between">
+        <div>
+         <p class="text-white/80">รายรับรวมเดือนนี้</p>
+         <p id="income-summary" class="text-3xl font-bold mt-1">฿0</p>
+        </div>
+        <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
+         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 11l5-5m0 0l5 5m-5-5v12" />
+         </svg>
+        </div>
+       </div>
+      </div><!-- Income List -->
+      <div id="income-list" class="space-y-4"></div>
+     </div><!-- Expense Page -->
+     <div id="content-expense" class="hidden p-4 lg:p-8 space-y-6 fade-in">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+       <div class="flex items-center gap-2"><button onclick="changeMonth(-1)" class="p-2 hover:bg-gray-100 rounded-xl transition-all">
+         <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+         </svg></button> <span id="expense-month" class="text-lg font-semibold text-gray-800 min-w-40 text-center"></span> <button onclick="changeMonth(1)" class="p-2 hover:bg-gray-100 rounded-xl transition-all">
+         <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+         </svg></button>
+       </div><button onclick="openExpenseModal()" class="flex items-center gap-2 px-4 py-2 bg-red-500 text-white rounded-xl hover:bg-red-600 transition-all shadow-lg">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+        </svg><span>เพิ่มรายจ่าย</span> </button>
+      </div><!-- Filter -->
+      <div class="bg-white rounded-2xl p-4 shadow-lg">
+       <div class="flex flex-col sm:flex-row gap-4">
+        <div class="flex-1"><input type="text" id="expense-search" placeholder="ค้นหา..." class="w-full px-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-transparent" oninput="filterExpense()">
+        </div><select id="expense-category-filter" class="px-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-transparent" onchange="filterExpense()"> <option value="">ทุกหมวดหมู่</option> <option value="อาหาร">อาหาร</option> <option value="เดินทาง">เดินทาง</option> <option value="ที่พัก">ที่พัก</option> <option value="สาธารณูปโภค">สาธารณูปโภค</option> <option value="ช้อปปิ้ง">ช้อปปิ้ง</option> <option value="สุขภาพ">สุขภาพ</option> <option value="บันเทิง">บันเทิง</option> <option value="หักอัตโนมัติ">หักอัตโนมัติ</option> <option value="อื่นๆ">อื่นๆ</option> </select>
+       </div>
+      </div><!-- Expense Summary -->
+      <div class="expense-gradient rounded-2xl p-6 text-white shadow-lg">
+       <div class="flex items-center justify-between">
+        <div>
+         <p class="text-white/80">รายจ่ายรวมเดือนนี้</p>
+         <p id="expense-summary" class="text-3xl font-bold mt-1">฿0</p>
+        </div>
+        <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
+         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 13l-5 5m0 0l-5-5m5 5V6" />
+         </svg>
+        </div>
+       </div>
+      </div><!-- Expense List -->
+      <div id="expense-list" class="space-y-4"></div>
+     </div><!-- Auto Deduct Page -->
+     <div id="content-auto-deduct" class="hidden p-4 lg:p-8 space-y-6 fade-in">
+      <div class="bg-white rounded-2xl p-6 shadow-lg">
+       <h3 class="text-lg font-semibold text-gray-800 mb-6">ตั้งค่าหักอัตโนมัติ</h3><!-- Social Security -->
+       <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl mb-4">
+        <div class="flex items-center gap-4">
+         <div class="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
+          <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+         </div>
+         <div>
+          <p class="font-semibold text-gray-800">ประกันสังคม</p>
+          <p class="text-sm text-gray-500">หัก 5% ของรายได้รวม (สูงสุด 750 บาท)</p>
+         </div>
+        </div><label class="relative inline-flex items-center cursor-pointer"> <input type="checkbox" id="social-security-toggle" class="sr-only peer" onchange="updateSettings()">
+         <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div></label>
+       </div><!-- Student Loan -->
+       <div class="p-4 bg-gray-50 rounded-xl mb-4">
+        <div class="flex items-center justify-between mb-4">
+         <div class="flex items-center gap-4">
+          <div class="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
+           <svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+           </svg>
+          </div>
+          <div>
+           <p class="font-semibold text-gray-800">กอ์ทุนเงินให้กู้ยืมเพื่อการศึกษา (กยศ.)</p>
+           <p class="text-sm text-gray-500">หักทุกเดือนอัตโนมัติ</p>
+          </div>
+         </div><label class="relative inline-flex items-center cursor-pointer"> <input type="checkbox" id="student-loan-toggle" class="sr-only peer" onchange="updateSettings()">
+          <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div></label>
+        </div>
+        <div class="flex items-center gap-2"><span class="text-sm text-gray-600">จำนวนเงิน:</span> <input type="number" id="student-loan-amount" value="1320" class="w-32 px-3 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent" onchange="updateSettings()"> <span class="text-sm text-gray-600">บาท/เดือน</span>
+        </div>
+       </div><!-- Custom Auto Deductions -->
+       <div class="border-t border-gray-200 pt-4 mt-4">
+        <div class="flex items-center justify-between mb-4">
+         <h4 class="font-semibold text-gray-800">รายการหักอัตโนมัติอื่นๆ</h4><button onclick="openAutoDeductModal()" class="flex items-center gap-2 px-3 py-2 bg-indigo-500 text-white rounded-xl hover:bg-indigo-600 transition-all text-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+          </svg><span>เพิ่มรายการ</span> </button>
+        </div>
+        <div id="custom-auto-deduct-list" class="space-y-3"></div>
+       </div>
+      </div>
+     </div>
+    </main>
+   </div><!-- Income Modal -->
+   <div id="income-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="modal-backdrop absolute inset-0" onclick="closeIncomeModal()"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 fade-in">
+     <div class="flex items-center justify-between mb-6">
+      <h3 id="income-modal-title" class="text-xl font-bold text-gray-800">เพิ่มรายรับ</h3><button onclick="closeIncomeModal()" class="p-2 hover:bg-gray-100 rounded-xl transition-all">
+       <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+       </svg></button>
+     </div>
+     <form id="income-form" class="space-y-4"><input type="hidden" id="income-id">
+      <div><label for="income-title" class="block text-sm font-medium text-gray-700 mb-1">รายการ</label> <input type="text" id="income-title" required class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent" placeholder="เช่น เงินเดือน">
+      </div>
+      <div><label for="income-amount" class="block text-sm font-medium text-gray-700 mb-1">จำนวนเงิน (บาท)</label> <input type="number" id="income-amount" required min="0" step="0.01" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent" placeholder="0.00">
+      </div>
+      <div><label for="income-category" class="block text-sm font-medium text-gray-700 mb-1">หมวดหมู่</label> <select id="income-category" required class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent"> <option value="เงินเดือน">เงินเดือน</option> <option value="โบนัส">โบนัส</option> <option value="ค่าคอมมิชชั่น">ค่าคอมมิชชั่น</option> <option value="รายได้เสริม">รายได้เสริม</option> <option value="อื่นๆ">อื่นๆ</option> </select>
+      </div>
+      <div><label for="income-date" class="block text-sm font-medium text-gray-700 mb-1">วันที่</label> <input type="date" id="income-date" required class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 focus:border-transparent">
+      </div><button type="submit" class="w-full py-3 bg-green-500 text-white font-semibold rounded-xl hover:bg-green-600 transition-all"> บันทึก </button>
+     </form>
+    </div>
+   </div><!-- Expense Modal -->
+   <div id="expense-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="modal-backdrop absolute inset-0" onclick="closeExpenseModal()"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 fade-in">
+     <div class="flex items-center justify-between mb-6">
+      <h3 id="expense-modal-title" class="text-xl font-bold text-gray-800">เพิ่มรายจ่าย</h3><button onclick="closeExpenseModal()" class="p-2 hover:bg-gray-100 rounded-xl transition-all">
+       <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+       </svg></button>
+     </div>
+     <form id="expense-form" class="space-y-4"><input type="hidden" id="expense-id">
+      <div><label for="expense-title" class="block text-sm font-medium text-gray-700 mb-1">รายการ</label> <input type="text" id="expense-title" required class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-transparent" placeholder="เช่น ค่าอาหาร">
+      </div>
+      <div><label for="expense-amount" class="block text-sm font-medium text-gray-700 mb-1">จำนวนเงิน (บาท)</label> <input type="number" id="expense-amount" required min="0" step="0.01" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-transparent" placeholder="0.00">
+      </div>
+      <div><label for="expense-category" class="block text-sm font-medium text-gray-700 mb-1">หมวดหมู่</label> <select id="expense-category" required class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-transparent"> <option value="อาหาร">อาหาร</option> <option value="เดินทาง">เดินทาง</option> <option value="ที่พัก">ที่พัก</option> <option value="สาธารณูปโภค">สาธารณูปโภค</option> <option value="ช้อปปิ้ง">ช้อปปิ้ง</option> <option value="สุขภาพ">สุขภาพ</option> <option value="บันเทิง">บันเทิง</option> <option value="อื่นๆ">อื่นๆ</option> </select>
+      </div>
+      <div><label for="expense-date" class="block text-sm font-medium text-gray-700 mb-1">วันที่</label> <input type="date" id="expense-date" required class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-transparent">
+      </div><button type="submit" class="w-full py-3 bg-red-500 text-white font-semibold rounded-xl hover:bg-red-600 transition-all"> บันทึก </button>
+     </form>
+    </div>
+   </div><!-- Auto Deduct Modal -->
+   <div id="auto-deduct-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="modal-backdrop absolute inset-0" onclick="closeAutoDeductModal()"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 fade-in">
+     <div class="flex items-center justify-between mb-6">
+      <h3 class="text-xl font-bold text-gray-800">เพิ่มรายการหักอัตโนมัติ</h3><button onclick="closeAutoDeductModal()" class="p-2 hover:bg-gray-100 rounded-xl transition-all">
+       <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+       </svg></button>
+     </div>
+     <form id="auto-deduct-form" class="space-y-4">
+      <div><label for="auto-deduct-title" class="block text-sm font-medium text-gray-700 mb-1">ชื่อรายการ</label> <input type="text" id="auto-deduct-title" required class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="เช่น ค่าประกันชีวิต">
+      </div>
+      <div><label for="auto-deduct-amount" class="block text-sm font-medium text-gray-700 mb-1">จำนวนเงิน (บาท/เดือน)</label> <input type="number" id="auto-deduct-amount" required min="0" step="0.01" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="0.00">
+      </div><button type="submit" class="w-full py-3 bg-indigo-500 text-white font-semibold rounded-xl hover:bg-indigo-600 transition-all"> บันทึก </button>
+     </form>
+    </div>
+   </div><!-- Delete Confirmation Modal -->
+   <div id="delete-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="modal-backdrop absolute inset-0" onclick="closeDeleteModal()"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 fade-in">
+     <div class="text-center">
+      <div class="w-16 h-16 bg-red-100 rounded-full mx-auto flex items-center justify-center mb-4">
+       <svg class="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+       </svg>
+      </div>
+      <h3 class="text-xl font-bold text-gray-800 mb-2">ยืนยันการลบ</h3>
+      <p id="delete-message" class="text-gray-500 mb-6">คุณต้องการลบรายการนี้หรือไม่?</p>
+      <div class="flex gap-3"><button onclick="closeDeleteModal()" class="flex-1 py-2 border border-gray-200 text-gray-600 rounded-xl hover:bg-gray-50 transition-all"> ยกเลิก </button> <button id="confirm-delete-btn" class="flex-1 py-2 bg-red-500 text-white rounded-xl hover:bg-red-600 transition-all"> ลบ </button>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script type="module">
+    // ==================== Firebase Initialization ====================
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
+    import { 
+      getAuth, 
+      createUserWithEmailAndPassword, 
+      signInWithEmailAndPassword, 
+      signOut, 
+      onAuthStateChanged 
+    } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-auth.js";
+    import { 
+      getFirestore, 
+      collection, 
+      doc, 
+      setDoc, 
+      getDoc, 
+      getDocs, 
+      addDoc, 
+      updateDoc, 
+      deleteDoc, 
+      query, 
+      where, 
+      orderBy, 
+      onSnapshot,
+      Timestamp 
+    } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAW2_mdf8tAy5daa7MDKoy7gpTbiGOcjcw",
+      authDomain: "income-and-expenses-851e9.firebaseapp.com",
+      projectId: "income-and-expenses-851e9",
+      storageBucket: "income-and-expenses-851e9.firebasestorage.app",
+      messagingSenderId: "907951972823",
+      appId: "1:907951972823:web:b03c9ec39c679594a8ab92"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // ==================== Global State ====================
+    let currentUser = null;
+    let currentPage = 'dashboard';
+    let currentDate = new Date();
+    let incomes = [];
+    let expenses = [];
+    let settings = {
+      socialSecurity: false,
+      studentLoan: false,
+      studentLoanAmount: 1320,
+      customAutoDeducts: []
+    };
+    let expenseChart = null;
+    let trendChart = null;
+    let unsubscribeIncomes = null;
+    let unsubscribeExpenses = null;
+
+    // ==================== Element SDK ====================
+    const defaultConfig = {
+      app_title: 'จัดการรายรับ-รายจ่าย'
+    };
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange: async (config) => {
+          const title = config.app_title || defaultConfig.app_title;
+          document.getElementById('app-title').textContent = title;
+        },
+        mapToCapabilities: () => ({
+          recolorables: [],
+          borderables: [],
+          fontEditable: undefined,
+          fontSizeable: undefined
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ['app_title', config.app_title || defaultConfig.app_title]
+        ])
+      });
+    }
+
+    // ==================== Toast Notifications ====================
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgColor = type === 'success' ? 'bg-green-500' : type === 'error' ? 'bg-red-500' : 'bg-blue-500';
+      toast.className = `toast ${bgColor} text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2`;
+      toast.innerHTML = `
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          ${type === 'success' ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>' : 
+            type === 'error' ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>' :
+            '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>'}
+        </svg>
+        <span>${message}</span>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    // ==================== Authentication ====================
+    let isLoginMode = true;
+
+    document.getElementById('login-tab').addEventListener('click', () => {
+      isLoginMode = true;
+      document.getElementById('login-tab').className = 'flex-1 py-2 rounded-lg font-medium transition-all bg-white shadow text-indigo-600';
+      document.getElementById('register-tab').className = 'flex-1 py-2 rounded-lg font-medium transition-all text-gray-500 hover:text-gray-700';
+      document.getElementById('confirm-password-field').classList.add('hidden');
+      document.getElementById('auth-submit').textContent = 'เข้าสู่ระบบ';
+    });
+
+    document.getElementById('register-tab').addEventListener('click', () => {
+      isLoginMode = false;
+      document.getElementById('register-tab').className = 'flex-1 py-2 rounded-lg font-medium transition-all bg-white shadow text-indigo-600';
+      document.getElementById('login-tab').className = 'flex-1 py-2 rounded-lg font-medium transition-all text-gray-500 hover:text-gray-700';
+      document.getElementById('confirm-password-field').classList.remove('hidden');
+      document.getElementById('auth-submit').textContent = 'สมัครสมาชิก';
+    });
+
+    document.getElementById('auth-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value;
+      const password = document.getElementById('auth-password').value;
+      const errorDiv = document.getElementById('auth-error');
+      errorDiv.classList.add('hidden');
+
+      try {
+        if (isLoginMode) {
+          await signInWithEmailAndPassword(auth, email, password);
+          showToast('เข้าสู่ระบบสำเร็จ!');
+        } else {
+          const confirmPassword = document.getElementById('auth-confirm-password').value;
+          if (password !== confirmPassword) {
+            throw new Error('รหัสผ่านไม่ตรงกัน');
+          }
+          const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+          await setDoc(doc(db, 'users', userCredential.user.uid), {
+            profile: { email },
+            settings: { socialSecurity: false, studentLoan: false, studentLoanAmount: 1320, customAutoDeducts: [] }
+          });
+          showToast('สมัครสมาชิกสำเร็จ!');
+        }
+      } catch (error) {
+        errorDiv.classList.remove('hidden');
+        let errorMessage = 'เกิดข้อผิดพลาด กรุณาลองใหม่';
+        if (error.code === 'auth/email-already-in-use') errorMessage = 'อีเมลนี้ถูกใช้งานแล้ว';
+        else if (error.code === 'auth/invalid-email') errorMessage = 'รูปแบบอีเมลไม่ถูกต้อง';
+        else if (error.code === 'auth/weak-password') errorMessage = 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร';
+        else if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') errorMessage = 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+        else if (error.message) errorMessage = error.message;
+        errorDiv.textContent = errorMessage;
+      }
+    });
+
+    window.logout = async function() {
+      try {
+        if (unsubscribeIncomes) unsubscribeIncomes();
+        if (unsubscribeExpenses) unsubscribeExpenses();
+        await signOut(auth);
+        showToast('ออกจากระบบสำเร็จ');
+      } catch (error) {
+        showToast('เกิดข้อผิดพลาดในการออกจากระบบ', 'error');
+      }
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        currentUser = user;
+        document.getElementById('login-page').classList.add('hidden');
+        document.getElementById('dashboard-page').classList.remove('hidden');
+        document.getElementById('dashboard-page').classList.add('flex');
+        document.getElementById('user-email').textContent = user.email;
+        await loadSettings();
+        setupRealtimeListeners();
+      } else {
+        currentUser = null;
+        document.getElementById('login-page').classList.remove('hidden');
+        document.getElementById('dashboard-page').classList.add('hidden');
+        document.getElementById('dashboard-page').classList.remove('flex');
+        if (unsubscribeIncomes) unsubscribeIncomes();
+        if (unsubscribeExpenses) unsubscribeExpenses();
+      }
+    });
+
+    // ==================== Settings ====================
+    async function loadSettings() {
+      try {
+        const docRef = doc(db, 'users', currentUser.uid);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists() && docSnap.data().settings) {
+          settings = { ...settings, ...docSnap.data().settings };
+        }
+        document.getElementById('social-security-toggle').checked = settings.socialSecurity;
+        document.getElementById('student-loan-toggle').checked = settings.studentLoan;
+        document.getElementById('student-loan-amount').value = settings.studentLoanAmount;
+        renderCustomAutoDeducts();
+      } catch (error) {
+        console.error('Error loading settings:', error);
+      }
+    }
+
+    window.updateSettings = async function() {
+      settings.socialSecurity = document.getElementById('social-security-toggle').checked;
+      settings.studentLoan = document.getElementById('student-loan-toggle').checked;
+      settings.studentLoanAmount = parseFloat(document.getElementById('student-loan-amount').value) || 1320;
+      
+      try {
+        await setDoc(doc(db, 'users', currentUser.uid), { settings }, { merge: true });
+        showToast('บันทึกการตั้งค่าสำเร็จ');
+        updateDashboard();
+      } catch (error) {
+        showToast('เกิดข้อผิดพลาดในการบันทึก', 'error');
+      }
+    };
+
+    // ==================== Realtime Listeners ====================
+    function setupRealtimeListeners() {
+      const incomesRef = collection(db, 'users', currentUser.uid, 'incomes');
+      const expensesRef = collection(db, 'users', currentUser.uid, 'expenses');
+
+      unsubscribeIncomes = onSnapshot(query(incomesRef, orderBy('date', 'desc')), (snapshot) => {
+        incomes = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        updateDashboard();
+        renderIncomePage();
+      });
+
+      unsubscribeExpenses = onSnapshot(query(expensesRef, orderBy('date', 'desc')), (snapshot) => {
+        expenses = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        updateDashboard();
+        renderExpensePage();
+      });
+    }
+
+    // ==================== Dashboard ====================
+    function updateDashboard() {
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth();
+      
+      const monthNames = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 
+                         'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+      const monthDisplay = `${monthNames[month]} ${year + 543}`;
+      
+      document.getElementById('current-month').textContent = monthDisplay;
+      document.getElementById('income-month').textContent = monthDisplay;
+      document.getElementById('expense-month').textContent = monthDisplay;
+
+      const monthIncomes = incomes.filter(i => {
+        const d = new Date(i.date);
+        return d.getFullYear() === year && d.getMonth() === month;
+      });
+
+      const monthExpenses = expenses.filter(e => {
+        const d = new Date(e.date);
+        return d.getFullYear() === year && d.getMonth() === month && !e.isAuto;
+      });
+
+      const totalIncome = monthIncomes.reduce((sum, i) => sum + (parseFloat(i.amount) || 0), 0);
+      let totalExpense = monthExpenses.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
+
+      // Add auto deductions
+      let autoDeductions = 0;
+      if (settings.socialSecurity && totalIncome > 0) {
+        const socialSecurityAmount = Math.min(totalIncome * 0.05, 750);
+        autoDeductions += socialSecurityAmount;
+      }
+      if (settings.studentLoan) {
+        autoDeductions += settings.studentLoanAmount;
+      }
+      if (settings.customAutoDeducts) {
+        autoDeductions += settings.customAutoDeducts.reduce((sum, d) => sum + (parseFloat(d.amount) || 0), 0);
+      }
+
+      totalExpense += autoDeductions;
+      const balance = totalIncome - totalExpense;
+
+      document.getElementById('total-income').textContent = formatCurrency(totalIncome);
+      document.getElementById('total-expense').textContent = formatCurrency(totalExpense);
+      document.getElementById('total-balance').textContent = formatCurrency(balance);
+      document.getElementById('income-summary').textContent = formatCurrency(totalIncome);
+      document.getElementById('expense-summary').textContent = formatCurrency(totalExpense);
+
+      renderRecentTransactions(monthIncomes, monthExpenses);
+      renderExpenseChart(monthExpenses, autoDeductions);
+      renderTrendChart();
+    }
+
+    function formatCurrency(amount) {
+      return '฿' + amount.toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    }
+
+    function renderRecentTransactions(monthIncomes, monthExpenses) {
+      const container = document.getElementById('recent-transactions');
+      const allTransactions = [
+        ...monthIncomes.map(i => ({ ...i, type: 'income' })),
+        ...monthExpenses.map(e => ({ ...e, type: 'expense' }))
+      ].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
+
+      if (allTransactions.length === 0) {
+        container.innerHTML = '<p class="text-gray-500 text-center py-4">ยังไม่มีรายการในเดือนนี้</p>';
+        return;
+      }
+
+      container.innerHTML = allTransactions.map(t => `
+        <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition-all">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 ${t.type === 'income' ? 'bg-green-100' : 'bg-red-100'} rounded-xl flex items-center justify-center">
+              <svg class="w-5 h-5 ${t.type === 'income' ? 'text-green-500' : 'text-red-500'}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                ${t.type === 'income' ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 11l5-5m0 0l5 5m-5-5v12"/>' : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 13l-5 5m0 0l-5-5m5 5V6"/>'}
+              </svg>
+            </div>
+            <div>
+              <p class="font-medium text-gray-800">${t.title}</p>
+              <p class="text-sm text-gray-500">${t.category} • ${formatDate(t.date)}</p>
+            </div>
+          </div>
+          <span class="font-semibold ${t.type === 'income' ? 'text-green-500' : 'text-red-500'}">
+            ${t.type === 'income' ? '+' : '-'}${formatCurrency(t.amount)}
+          </span>
+        </div>
+      `).join('');
+    }
+
+    function formatDate(dateStr) {
+      const d = new Date(dateStr);
+      return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+    }
+
+    // ==================== Charts ====================
+    function renderExpenseChart(monthExpenses, autoDeductions) {
+      const ctx = document.getElementById('ratio-chart').getContext('2d');
+      
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth();
+      
+      const monthIncomes = incomes.filter(i => {
+        const d = new Date(i.date);
+        return d.getFullYear() === year && d.getMonth() === month;
+      });
+
+      const totalIncome = monthIncomes.reduce((sum, i) => sum + parseFloat(i.amount), 0);
+      let totalExpense = monthExpenses.reduce((sum, e) => sum + parseFloat(e.amount), 0);
+      totalExpense += autoDeductions;
+
+      const labels = ['รายรับ', 'รายจ่าย'];
+      const data = [totalIncome, totalExpense];
+      const colors = ['#22c55e', '#ef4444'];
+
+      if (expenseChart) expenseChart.destroy();
+
+      if (totalIncome === 0 && totalExpense === 0) {
+        expenseChart = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels: ['ไม่มีข้อมูล'],
+            datasets: [{ data: [1], backgroundColor: ['#e5e7eb'] }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: { legend: { display: false } }
+          }
+        });
+        return;
+      }
+
+      expenseChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels,
+          datasets: [{
+            data,
+            backgroundColor: colors,
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          cutout: '60%',
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: {
+                padding: 15,
+                usePointStyle: true,
+                font: { family: 'Prompt' }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderTrendChart() {
+      const ctx = document.getElementById('trend-chart').getContext('2d');
+      const months = [];
+      const incomeData = [];
+      const expenseData = [];
+
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(currentDate.getFullYear(), currentDate.getMonth() - i, 1);
+        const year = d.getFullYear();
+        const month = d.getMonth();
+        
+        const monthNames = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        months.push(monthNames[month]);
+
+        const monthIncome = incomes.filter(inc => {
+          const date = new Date(inc.date);
+          return date.getFullYear() === year && date.getMonth() === month;
+        }).reduce((sum, inc) => sum + parseFloat(inc.amount), 0);
+
+        const monthExpense = expenses.filter(exp => {
+          const date = new Date(exp.date);
+          return date.getFullYear() === year && date.getMonth() === month;
+        }).reduce((sum, exp) => sum + parseFloat(exp.amount), 0);
+
+        incomeData.push(monthIncome);
+        expenseData.push(monthExpense);
+      }
+
+      if (trendChart) trendChart.destroy();
+
+      trendChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: months,
+          datasets: [
+            {
+              label: 'รายรับ',
+              data: incomeData,
+              borderColor: '#22c55e',
+              backgroundColor: 'rgba(34, 197, 94, 0.1)',
+              fill: true,
+              tension: 0.4
+            },
+            {
+              label: 'รายจ่าย',
+              data: expenseData,
+              borderColor: '#ef4444',
+              backgroundColor: 'rgba(239, 68, 68, 0.1)',
+              fill: true,
+              tension: 0.4
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: { font: { family: 'Prompt' } }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: {
+                callback: (value) => '฿' + value.toLocaleString()
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // ==================== Page Navigation ====================
+    window.showPage = function(page) {
+      currentPage = page;
+      const pages = ['dashboard', 'income', 'expense', 'auto-deduct'];
+      pages.forEach(p => {
+        document.getElementById(`content-${p}`).classList.add('hidden');
+      });
+      document.getElementById(`content-${page}`).classList.remove('hidden');
+
+      const titles = {
+        'dashboard': 'แดชบอร์ด',
+        'income': 'รายรับ',
+        'expense': 'รายจ่าย',
+        'auto-deduct': 'หักอัตโนมัติ'
+      };
+      document.getElementById('page-title').textContent = titles[page];
+
+      // Update sidebar active state
+      document.querySelectorAll('[data-page]').forEach(btn => {
+        btn.classList.remove('bg-indigo-50', 'text-indigo-600', 'bg-green-50', 'text-green-600', 'bg-red-50', 'text-red-600', 'bg-purple-50', 'text-purple-600');
+      });
+      const activeBtn = document.querySelector(`[data-page="${page}"]`);
+      if (activeBtn) {
+        const colorMap = {
+          'dashboard': ['bg-indigo-50', 'text-indigo-600'],
+          'income': ['bg-green-50', 'text-green-600'],
+          'expense': ['bg-red-50', 'text-red-600'],
+          'auto-deduct': ['bg-purple-50', 'text-purple-600']
+        };
+        activeBtn.classList.add(...colorMap[page]);
+      }
+
+      // Close sidebar on mobile
+      if (window.innerWidth < 1024) {
+        toggleSidebar();
+      }
+    };
+
+    window.changeMonth = function(delta) {
+      currentDate.setMonth(currentDate.getMonth() + delta);
+      updateDashboard();
+    };
+
+    window.toggleSidebar = function() {
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.getElementById('sidebar-overlay');
+      sidebar.classList.toggle('-translate-x-full');
+      overlay.classList.toggle('hidden');
+    };
+
+    // ==================== Income CRUD ====================
+    function renderIncomePage() {
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth();
+      
+      let filtered = incomes.filter(i => {
+        const d = new Date(i.date);
+        return d.getFullYear() === year && d.getMonth() === month;
+      });
+
+      const search = document.getElementById('income-search')?.value?.toLowerCase() || '';
+      const category = document.getElementById('income-category-filter')?.value || '';
+
+      if (search) {
+        filtered = filtered.filter(i => i.title.toLowerCase().includes(search));
+      }
+      if (category) {
+        filtered = filtered.filter(i => i.category === category);
+      }
+
+      const container = document.getElementById('income-list');
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="bg-white rounded-2xl p-8 text-center text-gray-500">ไม่พบรายรับในเดือนนี้</div>';
+        return;
+      }
+
+      container.innerHTML = filtered.map(i => `
+        <div class="bg-white rounded-2xl p-4 shadow-lg hover:shadow-xl transition-all">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-4">
+              <div class="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
+                <svg class="w-6 h-6 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 11l5-5m0 0l5 5m-5-5v12"/>
+                </svg>
+              </div>
+              <div>
+                <p class="font-semibold text-gray-800">${i.title}</p>
+                <p class="text-sm text-gray-500">${i.category} • ${formatDate(i.date)}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="text-xl font-bold text-green-500">+${formatCurrency(i.amount)}</span>
+              <div class="flex gap-1">
+                <button onclick="editIncome('${i.id}')" class="p-2 hover:bg-gray-100 rounded-xl transition-all">
+                  <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                  </svg>
+                </button>
+                <button onclick="confirmDelete('income', '${i.id}', '${i.title}')" class="p-2 hover:bg-red-50 rounded-xl transition-all">
+                  <svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window.filterIncome = function() {
+      renderIncomePage();
+    };
+
+    window.openIncomeModal = function(id = null) {
+      document.getElementById('income-modal').classList.remove('hidden');
+      document.getElementById('income-form').reset();
+      document.getElementById('income-id').value = '';
+      document.getElementById('income-modal-title').textContent = 'เพิ่มรายรับ';
+      document.getElementById('income-date').value = new Date().toISOString().split('T')[0];
+    };
+
+    window.closeIncomeModal = function() {
+      document.getElementById('income-modal').classList.add('hidden');
+    };
+
+    window.editIncome = function(id) {
+      const income = incomes.find(i => i.id === id);
+      if (!income) return;
+
+      document.getElementById('income-modal').classList.remove('hidden');
+      document.getElementById('income-modal-title').textContent = 'แก้ไขรายรับ';
+      document.getElementById('income-id').value = id;
+      document.getElementById('income-title').value = income.title;
+      document.getElementById('income-amount').value = income.amount;
+      document.getElementById('income-category').value = income.category;
+      document.getElementById('income-date').value = income.date;
+    };
+
+    document.getElementById('income-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('income-id').value;
+      const data = {
+        title: document.getElementById('income-title').value,
+        amount: parseFloat(document.getElementById('income-amount').value),
+        category: document.getElementById('income-category').value,
+        date: document.getElementById('income-date').value,
+        createdAt: Timestamp.now()
+      };
+
+      try {
+        if (id) {
+          await updateDoc(doc(db, 'users', currentUser.uid, 'incomes', id), data);
+          showToast('แก้ไขรายรับสำเร็จ');
+        } else {
+          await addDoc(collection(db, 'users', currentUser.uid, 'incomes'), data);
+          showToast('เพิ่มรายรับสำเร็จ');
+        }
+        closeIncomeModal();
+      } catch (error) {
+        showToast('เกิดข้อผิดพลาด', 'error');
+      }
+    });
+
+    // ==================== Expense CRUD ====================
+    function renderExpensePage() {
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth();
+      
+      let filtered = expenses.filter(e => {
+        const d = new Date(e.date);
+        return d.getFullYear() === year && d.getMonth() === month;
+      });
+
+      const search = document.getElementById('expense-search')?.value?.toLowerCase() || '';
+      const category = document.getElementById('expense-category-filter')?.value || '';
+
+      if (search) {
+        filtered = filtered.filter(e => e.title.toLowerCase().includes(search));
+      }
+      if (category) {
+        filtered = filtered.filter(e => e.category === category);
+      }
+
+      const container = document.getElementById('expense-list');
+      
+      // Add auto deductions display
+      let autoDeductHTML = '';
+      const totalIncome = incomes.filter(i => {
+        const d = new Date(i.date);
+        return d.getFullYear() === year && d.getMonth() === month;
+      }).reduce((sum, i) => sum + parseFloat(i.amount), 0);
+
+      if (settings.socialSecurity && totalIncome > 0) {
+        const amount = Math.min(totalIncome * 0.05, 750);
+        autoDeductHTML += `
+          <div class="bg-white rounded-2xl p-4 shadow-lg border-l-4 border-blue-500">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-4">
+                <div class="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
+                  <svg class="w-6 h-6 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                  </svg>
+                </div>
+                <div>
+                  <p class="font-semibold text-gray-800">ประกันสังคม</p>
+                  <p class="text-sm text-gray-500">หักอัตโนมัติ • 5% ของรายได้</p>
+                </div>
+              </div>
+              <span class="text-xl font-bold text-blue-500">-${formatCurrency(amount)}</span>
+            </div>
+          </div>
+        `;
+      }
+
+      if (settings.studentLoan) {
+        autoDeductHTML += `
+          <div class="bg-white rounded-2xl p-4 shadow-lg border-l-4 border-purple-500">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-4">
+                <div class="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
+                  <svg class="w-6 h-6 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                  </svg>
+                </div>
+                <div>
+                  <p class="font-semibold text-gray-800">กยศ.</p>
+                  <p class="text-sm text-gray-500">หักอัตโนมัติ • รายเดือน</p>
+                </div>
+              </div>
+              <span class="text-xl font-bold text-purple-500">-${formatCurrency(settings.studentLoanAmount)}</span>
+            </div>
+          </div>
+        `;
+      }
+
+      if (settings.customAutoDeducts) {
+        settings.customAutoDeducts.forEach(d => {
+          autoDeductHTML += `
+            <div class="bg-white rounded-2xl p-4 shadow-lg border-l-4 border-indigo-500">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                  <div class="w-12 h-12 bg-indigo-100 rounded-xl flex items-center justify-center">
+                    <svg class="w-6 h-6 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                    </svg>
+                  </div>
+                  <div>
+                    <p class="font-semibold text-gray-800">${d.title}</p>
+                    <p class="text-sm text-gray-500">หักอัตโนมัติ • รายเดือน</p>
+                  </div>
+                </div>
+                <span class="text-xl font-bold text-indigo-500">-${formatCurrency(d.amount)}</span>
+              </div>
+            </div>
+          `;
+        });
+      }
+
+      if (filtered.length === 0 && !autoDeductHTML) {
+        container.innerHTML = '<div class="bg-white rounded-2xl p-8 text-center text-gray-500">ไม่พบรายจ่ายในเดือนนี้</div>';
+        return;
+      }
+
+      const expenseHTML = filtered.filter(e => !e.isAuto).map(e => `
+        <div class="bg-white rounded-2xl p-4 shadow-lg hover:shadow-xl transition-all">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-4">
+              <div class="w-12 h-12 bg-red-100 rounded-xl flex items-center justify-center">
+                <svg class="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 13l-5 5m0 0l-5-5m5 5V6"/>
+                </svg>
+              </div>
+              <div>
+                <p class="font-semibold text-gray-800">${e.title}</p>
+                <p class="text-sm text-gray-500">${e.category} • ${formatDate(e.date)}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="text-xl font-bold text-red-500">-${formatCurrency(e.amount)}</span>
+              <div class="flex gap-1">
+                <button onclick="editExpense('${e.id}')" class="p-2 hover:bg-gray-100 rounded-xl transition-all">
+                  <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                  </svg>
+                </button>
+                <button onclick="confirmDelete('expense', '${e.id}', '${e.title}')" class="p-2 hover:bg-red-50 rounded-xl transition-all">
+                  <svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      container.innerHTML = autoDeductHTML + expenseHTML;
+    }
+
+    window.filterExpense = function() {
+      renderExpensePage();
+    };
+
+    window.openExpenseModal = function() {
+      document.getElementById('expense-modal').classList.remove('hidden');
+      document.getElementById('expense-form').reset();
+      document.getElementById('expense-id').value = '';
+      document.getElementById('expense-modal-title').textContent = 'เพิ่มรายจ่าย';
+      document.getElementById('expense-date').value = new Date().toISOString().split('T')[0];
+    };
+
+    window.closeExpenseModal = function() {
+      document.getElementById('expense-modal').classList.add('hidden');
+    };
+
+    window.editExpense = function(id) {
+      const expense = expenses.find(e => e.id === id);
+      if (!expense) return;
+
+      document.getElementById('expense-modal').classList.remove('hidden');
+      document.getElementById('expense-modal-title').textContent = 'แก้ไขรายจ่าย';
+      document.getElementById('expense-id').value = id;
+      document.getElementById('expense-title').value = expense.title;
+      document.getElementById('expense-amount').value = expense.amount;
+      document.getElementById('expense-category').value = expense.category;
+      document.getElementById('expense-date').value = expense.date;
+    };
+
+    document.getElementById('expense-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('expense-id').value;
+      const data = {
+        title: document.getElementById('expense-title').value,
+        amount: parseFloat(document.getElementById('expense-amount').value),
+        category: document.getElementById('expense-category').value,
+        date: document.getElementById('expense-date').value,
+        isAuto: false,
+        createdAt: Timestamp.now()
+      };
+
+      try {
+        if (id) {
+          await updateDoc(doc(db, 'users', currentUser.uid, 'expenses', id), data);
+          showToast('แก้ไขรายจ่ายสำเร็จ');
+        } else {
+          await addDoc(collection(db, 'users', currentUser.uid, 'expenses'), data);
+          showToast('เพิ่มรายจ่ายสำเร็จ');
+        }
+        closeExpenseModal();
+      } catch (error) {
+        showToast('เกิดข้อผิดพลาด', 'error');
+      }
+    });
+
+    // ==================== Custom Auto Deductions ====================
+    function renderCustomAutoDeducts() {
+      const container = document.getElementById('custom-auto-deduct-list');
+      if (!settings.customAutoDeducts || settings.customAutoDeducts.length === 0) {
+        container.innerHTML = '<p class="text-gray-500 text-center py-4">ยังไม่มีรายการหักอัตโนมัติเพิ่มเติม</p>';
+        return;
+      }
+
+      container.innerHTML = settings.customAutoDeducts.map((d, index) => `
+        <div class="flex items-center justify-between p-3 bg-white rounded-xl border border-gray-200">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-indigo-100 rounded-xl flex items-center justify-center">
+              <svg class="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+              </svg>
+            </div>
+            <div>
+              <p class="font-medium text-gray-800">${d.title}</p>
+              <p class="text-sm text-gray-500">${formatCurrency(d.amount)}/เดือน</p>
+            </div>
+          </div>
+          <button onclick="removeCustomAutoDeduct(${index})" class="p-2 hover:bg-red-50 rounded-xl transition-all">
+            <svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+            </svg>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    window.openAutoDeductModal = function() {
+      document.getElementById('auto-deduct-modal').classList.remove('hidden');
+      document.getElementById('auto-deduct-form').reset();
+    };
+
+    window.closeAutoDeductModal = function() {
+      document.getElementById('auto-deduct-modal').classList.add('hidden');
+    };
+
+    document.getElementById('auto-deduct-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = document.getElementById('auto-deduct-title').value;
+      const amount = parseFloat(document.getElementById('auto-deduct-amount').value);
+
+      if (!settings.customAutoDeducts) settings.customAutoDeducts = [];
+      settings.customAutoDeducts.push({ title, amount });
+
+      try {
+        await setDoc(doc(db, 'users', currentUser.uid), { settings }, { merge: true });
+        showToast('เพิ่มรายการหักอัตโนมัติสำเร็จ');
+        closeAutoDeductModal();
+        renderCustomAutoDeducts();
+        updateDashboard();
+      } catch (error) {
+        showToast('เกิดข้อผิดพลาด', 'error');
+      }
+    });
+
+    window.removeCustomAutoDeduct = async function(index) {
+      settings.customAutoDeducts.splice(index, 1);
+      try {
+        await setDoc(doc(db, 'users', currentUser.uid), { settings }, { merge: true });
+        showToast('ลบรายการสำเร็จ');
+        renderCustomAutoDeducts();
+        updateDashboard();
+      } catch (error) {
+        showToast('เกิดข้อผิดพลาด', 'error');
+      }
+    };
+
+    // ==================== Delete Confirmation ====================
+    let deleteTarget = { type: '', id: '', title: '' };
+
+    window.confirmDelete = function(type, id, title) {
+      deleteTarget = { type, id, title };
+      document.getElementById('delete-message').textContent = `คุณต้องการลบ "${title}" หรือไม่?`;
+      document.getElementById('delete-modal').classList.remove('hidden');
+    };
+
+    window.closeDeleteModal = function() {
+      document.getElementById('delete-modal').classList.add('hidden');
+    };
+
+    document.getElementById('confirm-delete-btn').addEventListener('click', async () => {
+      try {
+        const collectionName = deleteTarget.type === 'income' ? 'incomes' : 'expenses';
+        await deleteDoc(doc(db, 'users', currentUser.uid, collectionName, deleteTarget.id));
+        showToast('ลบรายการสำเร็จ');
+        closeDeleteModal();
+      } catch (error) {
+        showToast('เกิดข้อผิดพลาดในการลบ', 'error');
+      }
+    });
+
+    // ==================== Export to Excel ====================
+    window.exportToExcel = function() {
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth();
+      const monthNames = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 
+                         'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+
+      const monthIncomes = incomes.filter(i => {
+        const d = new Date(i.date);
+        return d.getFullYear() === year && d.getMonth() === month;
+      });
+
+      const monthExpenses = expenses.filter(e => {
+        const d = new Date(e.date);
+        return d.getFullYear() === year && d.getMonth() === month;
+      });
+
+      // Calculate total income for social security
+      const totalIncome = monthIncomes.reduce((sum, i) => sum + parseFloat(i.amount), 0);
+
+      const incomeData = monthIncomes.map(i => ({
+        'วันที่': i.date,
+        'รายการ': i.title,
+        'หมวดหมู่': i.category,
+        'จำนวนเงิน': i.amount
+      }));
+
+      // Add auto deductions data with proper dates
+      const autoDeductData = [];
+      const today = new Date();
+      const dateStr = today.toISOString().split('T')[0];
+      
+      if (settings.socialSecurity && totalIncome > 0) {
+        const socialSecurityAmount = Math.min(totalIncome * 0.05, 750);
+        autoDeductData.push({
+          'วันที่': dateStr,
+          'รายการ': 'ประกันสังคม',
+          'หมวดหมู่': 'หักอัตโนมัติ',
+          'จำนวนเงิน': socialSecurityAmount
+        });
+      }
+
+      if (settings.studentLoan) {
+        autoDeductData.push({
+          'วันที่': dateStr,
+          'รายการ': 'กยศ. (กองทุนเงินให้กู้ยืมเพื่อการศึกษา)',
+          'หมวดหมู่': 'หักอัตโนมัติ',
+          'จำนวนเงิน': settings.studentLoanAmount
+        });
+      }
+
+      if (settings.customAutoDeducts) {
+        settings.customAutoDeducts.forEach(d => {
+          autoDeductData.push({
+            'วันที่': dateStr,
+            'รายการ': d.title,
+            'หมวดหมู่': 'หักอัตโนมัติ',
+            'จำนวนเงิน': d.amount
+          });
+        });
+      }
+
+      // Combine manual expenses with auto deductions
+      const expenseData = [
+        ...monthExpenses.filter(e => !e.isAuto).map(e => ({
+          'วันที่': e.date,
+          'รายการ': e.title,
+          'หมวดหมู่': e.category,
+          'จำนวนเงิน': e.amount
+        })),
+        ...autoDeductData
+      ];
+
+      const wb = XLSX.utils.book_new();
+      
+      if (incomeData.length > 0) {
+        const wsIncome = XLSX.utils.json_to_sheet(incomeData);
+        XLSX.utils.book_append_sheet(wb, wsIncome, 'รายรับ');
+      }
+      
+      if (expenseData.length > 0) {
+        const wsExpense = XLSX.utils.json_to_sheet(expenseData);
+        XLSX.utils.book_append_sheet(wb, wsExpense, 'รายจ่าย');
+      }
+
+      if (incomeData.length === 0 && expenseData.length === 0) {
+        const wsEmpty = XLSX.utils.json_to_sheet([{ 'ข้อความ': 'ไม่มีข้อมูลในเดือนนี้' }]);
+        XLSX.utils.book_append_sheet(wb, wsEmpty, 'ไม่มีข้อมูล');
+      }
+
+      XLSX.writeFile(wb, `รายรับรายจ่าย_${monthNames[month]}_${year + 543}.xlsx`);
+      showToast('Export สำเร็จ!');
+    };
+
+    // ==================== Initialize ====================
+    showPage('dashboard');
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9c490dbce7067322',t:'MTc2OTUyNTMzNS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
